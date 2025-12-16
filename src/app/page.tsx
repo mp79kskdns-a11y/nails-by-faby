@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
-import { Calendar, Loader2, Check, User, Phone } from 'lucide-react';
+import { Loader2, Check, User, Phone } from 'lucide-react';
 
 export default function BookingPage() {
   // Data State
@@ -15,7 +15,7 @@ export default function BookingPage() {
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [selectedTime, setSelectedTime] = useState<string>('');
   
-  // Client Details State (NEW)
+  // Client Details State
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   
@@ -40,7 +40,7 @@ export default function BookingPage() {
   // 2. Time Slots
   const timeSlots = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
 
-  // 3. Handle Booking with Real Client Data
+  // 3. Handle Booking (FIXED)
   async function handleBooking() {
     if (!selectedService || !selectedStaff || !selectedDate || !selectedTime || !clientName || !clientPhone) return;
     setSubmitting(true);
@@ -48,7 +48,6 @@ export default function BookingPage() {
 
     try {
       // A. Find or Create Client
-      // We search by phone number. If they exist, we get their ID. If not, we create them.
       let { data: client } = await supabase.from('clients').select('id').eq('phone', clientPhone).single();
       
       if (!client) {
@@ -61,6 +60,9 @@ export default function BookingPage() {
         client = newClient;
       }
 
+      // *** THE FIX IS HERE: We confirm client exists ***
+      if (!client) throw new Error("Could not verify client account.");
+
       // B. Create Appointment
       const startTime = new Date(`${selectedDate}T${selectedTime}:00`);
       const endTime = new Date(startTime.getTime() + selectedService.duration_minutes * 60000);
@@ -68,7 +70,7 @@ export default function BookingPage() {
       const { data: appointment, error: bookingError } = await supabase
         .from('appointments')
         .insert({
-          client_id: client.id,
+          client_id: client.id, // Now TS knows this is safe
           staff_id: selectedStaff.id,
           start_time: startTime.toISOString(),
           end_time: endTime.toISOString(),
@@ -162,7 +164,7 @@ export default function BookingPage() {
             </section>
           )}
 
-          {/* 3. Details (NEW SECTION) */}
+          {/* 3. Details */}
           {selectedTime && (
             <section className="animate-in fade-in slide-in-from-bottom-4 duration-500">
                <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">4. Your Details</h3>
